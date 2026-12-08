@@ -6,7 +6,7 @@ class PuzzleBreakdown {
         puzzles: List<Puzzle>,
         solverType: SolverType,
         reps: Int = 10,
-        outFile: File = File("results/puzzle_times.csv")
+        outFile: File = File("results/raw/puzzle_times.csv")
     ) {
         outFile.parentFile?.mkdirs()
         if (!outFile.exists()) {
@@ -25,7 +25,7 @@ class PuzzleBreakdown {
 
 fun main() {
     val puzzles = loadBatch(File("data/batch_100.csv"))
-    val outFile = File("results/puzzle_times.csv")
+    val outFile = File("results/raw/puzzle_times.csv")
     if (outFile.exists()) {
         outFile.delete()
     }

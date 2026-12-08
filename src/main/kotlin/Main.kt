@@ -17,7 +17,7 @@ fun main() {
     val chunkSizes = listOf(1, 4,8, 16)
     val threadCounts = listOf(1, 2, 4, 8, 12)
 
-    val out = File("results/benchmark_2.csv")
+    val out = File("results/raw/benchmark.csv")
     out.parentFile.mkdirs()
     out.writeText("solver;strategy;chunkSize;threads;repetition;ms\n")
 
