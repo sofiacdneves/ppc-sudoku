@@ -129,7 +129,7 @@ def plot_individual_speedups(summary: pd.DataFrame) -> None:
             ax.legend(loc="upper left", fontsize=8.5, frameon=True)
 
             plt.tight_layout()
-            plt.savefig(f"Speedup/speedup_{solver_slug}_c{cs}.png", dpi=220)
+            plt.savefig(f"graphics/Speedup/speedup_{solver_slug}_c{cs}.png", dpi=220)
             plt.close()
 
 
@@ -187,7 +187,7 @@ def plot_individual_efficiencies(summary: pd.DataFrame) -> None:
             ax.legend(loc="upper right", fontsize=8.5, frameon=True)
 
             plt.tight_layout()
-            plt.savefig(f"Efficiency/efficiency_{solver_slug}_c{cs}.png", dpi=220)
+            plt.savefig(f"graphics/Efficiency/efficiency_{solver_slug}_c{cs}.png", dpi=220)
             plt.close()
 
 
@@ -261,7 +261,7 @@ def plot_category_times(
         ax.grid(axis="y", linestyle="--", alpha=0.4)
 
         plt.tight_layout()
-        out_path = Path(out_dir) / f"category_times_{solver_slug}.png"
+        out_path = Path(out_dir) / f"graphics/category_times_{solver_slug}.png"
         plt.savefig(out_path, dpi=220)
         plt.close()
 
@@ -322,7 +322,7 @@ def plot_seq_vs_parallel(summary: pd.DataFrame, seq_means: dict, cs: int = 1) ->
         ax.legend(fontsize=8.2, frameon=True)
 
         plt.tight_layout()
-        plt.savefig(f"SEQvsPAR/seq_vs_parallel_{solver_slug}_c{cs}.png", dpi=220)
+        plt.savefig(f"graphics/SEQvsPAR/seq_vs_parallel_{solver_slug}_c{cs}.png", dpi=220)
         plt.close()
 
 def main() -> None:
@@ -335,7 +335,7 @@ def main() -> None:
         "font.size": 10,
     })
 
-    csv_path = "benchmark.csv"
+    csv_path = "../raw/benchmark.csv"
     sep = ";"
 
     df = pd.read_csv(csv_path, sep=sep)
@@ -359,15 +359,15 @@ def main() -> None:
     plot_individual_speedups(summary)
     for cs in [1, 4, 8, 16]:
         plot_seq_vs_parallel(summary, seq_means, cs=cs)
-    plot_12t_boxplot(df, "SAT", out_path="boxplot_sat_12t.png")
-    plot_12t_boxplot(df, "BRUTE_FORCE", out_path="boxplot_brute_force_12t.png")
+    plot_12t_boxplot(df, "SAT", out_path="../graphics/boxplot_sat_12t.png")
+    plot_12t_boxplot(df, "BRUTE_FORCE", out_path="../graphics/boxplot_brute_force_12t.png")
 
     category_csv = Path("results/puzzle_times.csv")
     if not category_csv.exists() and Path("puzzle_times.csv").exists():
         category_csv = Path("puzzle_times.csv")
 
     if category_csv.exists():
-        plot_category_times(csv_path=str(category_csv), out_dir=".", sep=sep)
+        plot_category_times(csv_path=str(category_csv), out_dir="..", sep=sep)
         print(f"Gráficos por categoria gerados a partir de {category_csv}.")
     else:
         print(f"Aviso: {category_csv} não encontrado; a saltar gráficos por categoria.")
