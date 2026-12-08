@@ -13,7 +13,7 @@ GRAPHICS_DIR = RESULTS_DIR / "graphics"
 def find_outliers_iqr(
         df: pd.DataFrame,
         col: str = "ms",
-        k: float = 1.5,
+        k: float = 3.0,
         only_outliers: bool = False,
 ) -> pd.DataFrame:
     group_cols = ["solver", "strategy", "chunkSize", "threads"]
@@ -63,21 +63,24 @@ def load_and_summarize(
             count="count",
             mean_ms="mean",
             std_ms="std",
+            q25_ms=lambda s: s.quantile(0.25),
             median_ms="median",
+            q75_ms=lambda s: s.quantile(0.75),
             min_ms="min",
             max_ms="max",
         )
         .reset_index()
     )
+    summary["iqr_ms"] = summary["q75_ms"] - summary["q25_ms"]
 
-    seq_means = (
+    seq_medians = (
         summary[summary["strategy"] == "sequential"]
-        .set_index("solver")["mean_ms"]
+        .set_index("solver")["median_ms"]
         .to_dict()
     )
-    summary["speedup"] = summary["solver"].map(seq_means) / summary["mean_ms"]
+    summary["speedup"] = summary["solver"].map(seq_medians) / summary["median_ms"]
     summary["efficiency"] = summary["speedup"] / summary["threads"]
-    return summary, seq_means
+    return summary, seq_medians
 
 
 def plot_boxplot(
@@ -157,13 +160,13 @@ def plot_individual_speedups(summary: pd.DataFrame) -> None:
                 label="Linear ideal",
             )
             ax.set_title(
-                f"{solver_name} — Speedup ($chunkSize = {cs}$)",
+                f"{solver_name} — Speedup (Mediana, chunkSize = {cs})",
                 fontsize=11.5,
                 fontweight="bold",
                 pad=10,
             )
             ax.set_xlabel("Número de Threads")
-            ax.set_ylabel("Speedup ($S_p = T_{seq} / T_p$)")
+            ax.set_ylabel("Speedup ($S_p = T_{\\text{seq,med}} / T_{p,\\text{med}}$)")
             ax.set_xticks(thread_ticks)
             ax.set_ylim(0.8, max(4.3, sub["speedup"].max() * 1.18))
             ax.legend(loc="upper left", fontsize=8.5, frameon=True)
@@ -217,7 +220,7 @@ def plot_individual_efficiencies(summary: pd.DataFrame) -> None:
                 label="Eficiência ideal (100%)",
             )
             ax.set_title(
-                f"{solver_name} — Eficiência Paralela ($chunkSize = {cs}$)",
+                f"{solver_name} — Eficiência Paralela (Mediana, chunkSize = {cs})",
                 fontsize=11.5,
                 fontweight="bold",
                 pad=10,
@@ -307,7 +310,7 @@ def plot_category_times(
         plt.close()
 
 
-def plot_seq_vs_parallel(summary: pd.DataFrame, seq_means: dict, cs: int = 1) -> None:
+def plot_seq_vs_parallel(summary: pd.DataFrame, seq_medians: dict, cs: int = 1) -> None:
     strategy_labels = {
         "dynamic": "dynamic (FIFO)",
         "difficulty_informed": "difficulty_informed (desc)",
@@ -324,7 +327,7 @@ def plot_seq_vs_parallel(summary: pd.DataFrame, seq_means: dict, cs: int = 1) ->
 
     for solver_name in ["BRUTE_FORCE", "SAT"]:
         solver_slug = solver_name.lower()
-        seq_val = seq_means[solver_name]
+        seq_val = seq_medians[solver_name]
 
         fig, ax = plt.subplots(figsize=(6.6, 4.3))
         sub = summary[
@@ -335,10 +338,12 @@ def plot_seq_vs_parallel(summary: pd.DataFrame, seq_means: dict, cs: int = 1) ->
 
         for strat in ["dynamic", "difficulty_informed", "difficulty_informed_asc"]:
             s_data = sub[sub["strategy"] == strat].sort_values("threads")
+            yerr_low = np.maximum(0.0, (s_data["median_ms"] - s_data["q25_ms"]).to_numpy())
+            yerr_high = np.maximum(0.0, (s_data["q75_ms"] - s_data["median_ms"]).to_numpy())
             ax.errorbar(
                 s_data["threads"],
-                s_data["mean_ms"],
-                yerr=s_data["std_ms"],
+                s_data["median_ms"],
+                yerr=[yerr_low, yerr_high],
                 marker=markers[strat],
                 linewidth=2.0,
                 markersize=6,
@@ -351,17 +356,17 @@ def plot_seq_vs_parallel(summary: pd.DataFrame, seq_means: dict, cs: int = 1) ->
             linestyle="--",
             color="crimson",
             linewidth=1.6,
-            label=f"Sequencial ({seq_val:.1f} ms)",
+            label=f"Sequencial mediana ({seq_val:.1f} ms)",
         )
 
         ax.set_title(
-            f"{solver_name} — Tempo Sequencial vs. Paralelo (chunkSize={cs})",
+            f"{solver_name} — Tempo Sequencial vs. Paralelo (Mediana/IQR, chunkSize={cs})",
             fontsize=11,
             fontweight="bold",
             pad=10,
         )
         ax.set_xlabel("Número de Threads")
-        ax.set_ylabel("Tempo Médio do Lote (ms)")
+        ax.set_ylabel("Mediana do Tempo do Lote (ms)")
         ax.set_xticks(thread_ticks)
         ax.legend(fontsize=8.2, frameon=True)
 
@@ -396,14 +401,14 @@ def main() -> None:
         f"Total de registos em outliers.csv: {len(outliers_df)} | "
         f"Marcados como outlier (IQR 3.0x): {n_outliers}"
     )
-    summary, seq_means = load_and_summarize(csv_path, sep=sep)
+    summary, seq_medians = load_and_summarize(csv_path, sep=sep)
     summary["efficiency_pct"] = summary["efficiency"] * 100.0
     summary.to_csv(DERIVED_DIR / "summary_metrics.csv", sep=sep, index=False)
 
     plot_individual_efficiencies(summary)
     plot_individual_speedups(summary)
     for cs in [1, 4, 8, 16]:
-        plot_seq_vs_parallel(summary, seq_means, cs=cs)
+        plot_seq_vs_parallel(summary, seq_medians, cs=cs)
 
     threads_list = [1, 2, 4, 8, 12]
     plot_boxplot(df, "SAT", threads_list=threads_list)

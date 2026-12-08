@@ -5,7 +5,8 @@ class PuzzleBreakdown {
     fun runByCategory(
         puzzles: List<Puzzle>,
         solverType: SolverType,
-        reps: Int = 10,
+        reps: Int,
+        warmupCount: Int = 40,
         outFile: File = File("results/raw/puzzle_times.csv")
     ) {
         outFile.parentFile?.mkdirs()
@@ -14,6 +15,12 @@ class PuzzleBreakdown {
         }
 
         val solver = createSolver(solverType)
+
+        if (warmupCount > 0 && puzzles.isNotEmpty()) {
+            val warmupSolver = createSolver(solverType)
+            puzzles.shuffled().take(warmupCount).forEach { warmupSolver.solve(it.sudoku) }
+        }
+
         for (rep in 1..reps) {
             for (puzzle in puzzles) {
                 val ms = measureNanoTime { solver.solve(puzzle.sudoku) } / 1e6
